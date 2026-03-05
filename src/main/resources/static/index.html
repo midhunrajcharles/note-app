@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notes App</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; padding: 30px; }
+        h1 { text-align: center; color: #2d3748; margin-bottom: 24px; font-size: 2rem; }
+
+        /* Form */
+        .form-card {
+            background: #fff; border-radius: 12px; padding: 24px;
+            max-width: 600px; margin: 0 auto 30px; box-shadow: 0 2px 8px rgba(0,0,0,.1);
+        }
+        .form-card h2 { margin-bottom: 16px; color: #4a5568; }
+        input, textarea {
+            width: 100%; padding: 10px 14px; margin-bottom: 12px;
+            border: 1px solid #cbd5e0; border-radius: 8px; font-size: 15px;
+        }
+        textarea { height: 90px; resize: vertical; }
+        .btn { padding: 10px 22px; border: none; border-radius: 8px; cursor: pointer; font-size: 15px; }
+        .btn-primary { background: #4299e1; color: #fff; }
+        .btn-primary:hover { background: #3182ce; }
+        .btn-danger  { background: #fc8181; color: #fff; }
+        .btn-danger:hover  { background: #e53e3e; }
+        .btn-warning { background: #f6ad55; color: #fff; }
+        .btn-warning:hover { background: #dd6b20; }
+
+        /* Notes grid */
+        .notes-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 18px; max-width: 1000px; margin: 0 auto;
+        }
+        .note-card {
+            background: #fff; border-radius: 12px; padding: 18px;
+            box-shadow: 0 2px 6px rgba(0,0,0,.08);
+        }
+        .note-card h3 { color: #2d3748; margin-bottom: 8px; word-break: break-word; }
+        .note-card p  { color: #718096; font-size: 14px; margin-bottom: 14px; word-break: break-word; }
+        .note-actions { display: flex; gap: 8px; }
+        .status { text-align: center; color: #718096; padding: 20px; }
+    </style>
+</head>
+<body>
+
+<h1>📝 Notes App</h1>
+
+<!-- Add / Edit Form -->
+<div class="form-card">
+    <h2 id="formTitle">Add Note</h2>
+    <input  id="titleInput"  type="text"     placeholder="Title" />
+    <textarea id="descInput" placeholder="Description"></textarea>
+    <input id="editId" type="hidden" value="" />
+    <button class="btn btn-primary" onclick="saveNote()">Save Note</button>
+    <button class="btn" id="cancelBtn" style="display:none;margin-left:8px;background:#e2e8f0;" onclick="cancelEdit()">Cancel</button>
+</div>
+
+<!-- Notes List -->
+<div class="notes-grid" id="notesContainer">
+    <p class="status">Loading notes…</p>
+</div>
+
+<script>
+    const API = 'http://localhost:8080/notes';
+
+    async function loadNotes() {
+        const res = await fetch(API);
+        const notes = await res.json();
+        const container = document.getElementById('notesContainer');
+        if (!notes.length) {
+            container.innerHTML = '<p class="status">No notes yet. Add your first note above!</p>';
+            return;
+        }
+        container.innerHTML = notes.map(n => `
+            <div class="note-card">
+                <h3>${escape(n.title)}</h3>
+                <p>${escape(n.description)}</p>
+                <div class="note-actions">
+                    <button class="btn btn-warning" onclick="startEdit(${n.id}, \`${escape(n.title)}\`, \`${escape(n.description)}\`)">Edit</button>
+                    <button class="btn btn-danger"  onclick="deleteNote(${n.id})">Delete</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function escape(str) {
+        const d = document.createElement('div');
+        d.textContent = str;
+        return d.innerHTML;
+    }
+
+    async function saveNote() {
+        const title       = document.getElementById('titleInput').value.trim();
+        const description = document.getElementById('descInput').value.trim();
+        const editId      = document.getElementById('editId').value;
+        if (!title || !description) { alert('Title and description are required.'); return; }
+
+        const url    = editId ? `${API}/${editId}` : API;
+        const method = editId ? 'PUT' : 'POST';
+        await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, description })
+        });
+        cancelEdit();
+        loadNotes();
+    }
+
+    function startEdit(id, title, description) {
+        document.getElementById('editId').value      = id;
+        document.getElementById('titleInput').value  = title;
+        document.getElementById('descInput').value   = description;
+        document.getElementById('formTitle').textContent = 'Edit Note';
+        document.getElementById('cancelBtn').style.display = 'inline-block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelEdit() {
+        document.getElementById('editId').value      = '';
+        document.getElementById('titleInput').value  = '';
+        document.getElementById('descInput').value   = '';
+        document.getElementById('formTitle').textContent = 'Add Note';
+        document.getElementById('cancelBtn').style.display = 'none';
+    }
+
+    async function deleteNote(id) {
+        if (!confirm('Delete this note?')) return;
+        await fetch(`${API}/${id}`, { method: 'DELETE' });
+        loadNotes();
+    }
+
+    loadNotes();
+</script>
+</body>
+</html>
